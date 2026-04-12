@@ -1,62 +1,117 @@
+let mode = "home"
+let correctAnswers = []
+
 function loadPage(page){
 
-let content = document.getElementById("content")
+mode = page
+
+let main = document.getElementById("main")
+let topbar = document.getElementById("topbar")
 
 if(page === "home"){
-content.innerHTML = `
-<h2>🏠 Главная</h2>
-<p>Добро пожаловать в AI Study Helper!</p>
-`
+topbar.style.display = "flex"
+main.innerHTML = `<h1>Главная страница</h1><div id="chat" class="chat"></div>`
+addBot("Добро пожаловать! 👋")
+addBot("<-- Выберите раздел слева")
+addBot("Или можем просто пообщаться")
 }
 
 if(page === "explain"){
-content.innerHTML = `
-<h2>📚 Объяснить тему</h2>
-<input id="topic" placeholder="Введите тему...">
-<button onclick="explain()">Объяснить</button>
-<div id="answer"></div>
-`
+topbar.style.display = "flex"
+main.innerHTML = `<h1>Объяснение темы</h1><div id="chat" class="chat"></div>`
+addBot("Введите тему для объяснения")
 }
 
-if(page === "notes"){
-content.innerHTML = `
-<h2>📝 Конспекты</h2>
-<p>Здесь будут ваши конспекты</p>
-`
+if(page === "test"){
+topbar.style.display = "flex"
+main.innerHTML = `<h1>Тесты</h1><div id="chat" class="chat"></div>`
+addBot("Введите тему для теста")
 }
-
-if(page === "tests"){
-content.innerHTML = `
-<h2>❓ Тест</h2>
-<p>Как расшифровывается ИИ?</p>
-
-<label><input type="radio" name="q"> Искусственный интеллект</label><br>
-<label><input type="radio" name="q"> Интернет интерфейс</label><br>
-
-<button onclick="checkTest()">Проверить</button>
-<div id="result"></div>
-`
 
 }
 
-function explain(){
+function addMessage(text, type){
+let chat = document.getElementById("chat")
 
-let topic = document.getElementById("topic").value
+let msg = document.createElement("div")
+msg.className = "message " + type
+msg.innerHTML = text.replace(/\n/g, "<br>")
 
-document.getElementById("answer").innerHTML =
-"🤖 Объяснение темы: " + topic
-
+chat.appendChild(msg)
+chat.scrollTop = chat.scrollHeight
 }
 
-function checkTest(){
+function addUser(text){ addMessage(text, "user") }
+function addBot(text){ addMessage(text, "bot") }
 
-let answer = document.querySelector('input[name="q"]:checked')
+async function send(){
 
-if(answer){
-document.getElementById("result").innerHTML = "✅ Правильно!"
+let input = document.getElementById("input")
+let text = input.value
+
+if(!text) return
+
+addUser(text)
+input.value = ""
+
+addBot("⏳ Думаю... Подождите...")
+
+let url = (mode === "test") ? "/test" : "/explain"
+
+let res = await fetch(url, {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({topic:text})
+})
+
+let data
+
+try {
+    data = await res.json()
+} catch {
+    addBot("❌ Ошибка сервера")
+    return
+}
+
+let chat = document.getElementById("chat")
+chat.removeChild(chat.lastChild)
+
+if(mode === "test"){
+
+correctAnswers = data.answers
+
+data.questions.forEach((q, i) => {
+addBot(`
+${q}
+
+Введите ответ:
+<input id="q${i}">
+`)
+})
+
+addBot(`<button onclick="finishTest()">Завершить тест</button>`)
+
 }else{
-document.getElementById("result").innerHTML = "❌ Выберите ответ"
+addBot(data.answer)
 }
 
 }
+
+function finishTest(){
+
+let score = 0
+
+for(let i = 0; i < correctAnswers.length; i++){
+
+let user = document.getElementById("q"+i).value.trim().toUpperCase()
+
+if(user === correctAnswers[i]){
+score++
 }
+
+}
+
+addBot(`🏆 Результат: ${score} / ${correctAnswers.length} \n Правильные ответы: \n 1. ${correctAnswers[0]} \n 2. ${correctAnswers[1]} \n 3. ${correctAnswers[2]}`)
+}
+
+window.onload = () => loadPage("home")
